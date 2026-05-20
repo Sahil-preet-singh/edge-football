@@ -1,0 +1,6 @@
+/videos
+*.pdf
+*.docx
+*.xlsx
+/env
+/__pycache__
