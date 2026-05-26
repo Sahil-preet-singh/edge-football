@@ -1,6 +1,9 @@
+#!/usr/bin/env python3
 import cv2
 import time
 from video_pipeline import VideoPipeLine
+from dataBase import create_database
+from dataBase import save_play
 
 def mock_formation_erkennung(frame):
     time.sleep(0.01)
@@ -11,7 +14,11 @@ def mock_spieler_erkennung(frame):
     return [{"id": 12, "x": 100, "y": 300}]
 
 def main():
-    video_path = "videos/wide-clip-135.mp4"
+
+    # Datenbank initialisieren
+    create_database()
+
+    video_path = "/home/ayman/infproj/wide-clip135.mp4"
 
     print("Starting video pipeline...")
 
@@ -24,9 +31,20 @@ def main():
 
     while pipeline.more():
         frame = pipeline.read()
+        
+        if frame is None: break
 
         formation = mock_formation_erkennung(frame)
         spieler = mock_spieler_erkennung(frame)
+
+        current_time = time.strftime("%Y-%m-%d %H:%M:%S")
+        
+        # Play speichern
+        save_play(
+            formation=formation,
+            route_type="Unknown",
+            timestamp=current_time
+        )
 
         cv2.putText(frame, f"Formation: {formation}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 0), 4)
 
