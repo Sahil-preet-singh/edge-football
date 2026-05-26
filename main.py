@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
 import cv2
 import time
+from pathlib import Path
 from video_pipeline import VideoPipeLine
 from dataBase import create_database
 from dataBase import save_play
@@ -15,14 +15,17 @@ def mock_spieler_erkennung(frame):
 
 def main():
 
-    # Datenbank initialisieren
     create_database()
 
-    video_path = "/home/ayman/infproj/wide-clip135.mp4"
+    base_dir = Path(__file__).resolve().parent
+    video_path = base_dir / "videos" / "wide-clip-135.mp4"
+
+    if not video_path.exists():
+        raise FileNotFoundError(f"Video file not found: {video_path}")
 
     print("Starting video pipeline...")
 
-    pipeline = VideoPipeLine(video_path = video_path).start()
+    pipeline = VideoPipeLine(video_path = str(video_path)).start()
 
     time.sleep(1.0)
 
@@ -38,8 +41,7 @@ def main():
         spieler = mock_spieler_erkennung(frame)
 
         current_time = time.strftime("%Y-%m-%d %H:%M:%S")
-        
-        # Play speichern
+
         save_play(
             formation=formation,
             route_type="Unknown",
