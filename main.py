@@ -2,8 +2,7 @@ import cv2
 import time
 from pathlib import Path
 from video_pipeline import VideoPipeLine
-from dataBase import create_database
-from dataBase import save_play
+from dataBase import DatabasePipeline
 
 def mock_formation_erkennung(frame):
     time.sleep(0.01)
@@ -15,7 +14,7 @@ def mock_spieler_erkennung(frame):
 
 def main():
 
-    create_database()
+    db = DatabasePipeline().start()
 
     base_dir = Path(__file__).resolve().parent
     video_path = base_dir / "videos" / "wide-clip-135.mp4"
@@ -42,7 +41,7 @@ def main():
 
         current_time = time.strftime("%Y-%m-%d %H:%M:%S")
 
-        save_play(
+        db.save_play(
             formation=formation,
             route_type="Unknown",
             timestamp=current_time
@@ -58,6 +57,7 @@ def main():
             break
 
     pipeline.stop()
+    db.stop()
     cv2.destroyAllWindows()
 
     end_time = time.time()
