@@ -2,11 +2,21 @@
 /env
 /videos
 /data-base
+/dataset-formation
+/dataset-formation-cropped
 
+*.env
+
+*.csv
 *.mp4
+*.jpg
+*.jpeg
+*.png
 *.pdf
 *.docx
 *.xlsx
+
+*.pt
 
 *.db
 *.sqlite

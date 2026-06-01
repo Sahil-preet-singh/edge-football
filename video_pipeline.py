@@ -1,6 +1,7 @@
 import cv2
 import threading
 import queue
+import time
 
 class VideoPipeLine:
     def __init__(self, video_path, max_queue_size=128):
@@ -28,6 +29,8 @@ class VideoPipeLine:
                     return
 
                 self.Q.put(frame)
+            else:
+                time.sleep(0.01)
 
     def read(self):
         return self.Q.get()
