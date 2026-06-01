@@ -3,8 +3,7 @@ import time
 from pathlib import Path
 from ultralytics import YOLO
 from video_pipeline import VideoPipeLine
-from dataBase import create_database
-from dataBase import save_play
+from dataBase import DatabasePipeline
 
 def mock_formation_erkennung(spieler_daten):
     # time.sleep(0.01)
@@ -33,7 +32,7 @@ def spieler_erkennung(frame, model):
     return spieler_daten, annotated_frame
 
 def main():
-    create_database()
+    db = DatabasePipeline().start()
 
     base_dir = Path(__file__).resolve().parent
     video_path = base_dir / "videos" / "wide-clip-135.mp4"
@@ -75,11 +74,11 @@ def main():
 
         current_time = time.strftime("%Y-%m-%d %H:%M:%S")
 
-        # save_play(
-        #     formation=formation,
-        #     route_type="Unknown",
-        #     timestamp=current_time
-        # )
+        db.save_play(
+            formation=formation,
+            route_type="Unknown",
+            timestamp=current_time
+        )
 
         cv2.putText(frame_yolo, f"Formation: {formation}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 0), 4)
 
@@ -91,6 +90,7 @@ def main():
             break
 
     pipeline.stop()
+    db.stop()
     cv2.destroyAllWindows()
 
     end_time = time.time()
