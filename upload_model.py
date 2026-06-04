@@ -8,8 +8,8 @@ ROBOFLOW_API_KEY = os.getenv("ROBOFLOW_API_KEY")
 
 rf = Roboflow(api_key=ROBOFLOW_API_KEY)
 project = rf.workspace("juans-workspace-saevn").project("edgeml-meets-american-football")
-version = project.version(7)
+version = project.version(8)
 
 print("Uploading model to Roboflow...")
-version.deploy(model_type="yolov11", model_path="models/")
+version.deploy(model_type="yolov11", model_path="models/v2")
 print("Model uploaded successfully!")

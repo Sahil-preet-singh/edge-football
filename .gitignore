@@ -4,6 +4,7 @@
 /data-base
 /dataset-formation
 /dataset-formation-cropped
+/runs
 
 *.env
 
