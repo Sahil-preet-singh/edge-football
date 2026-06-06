@@ -1,9 +1,13 @@
 /__pycache__
 /env
 /videos
+/videos-ocr
 /data-base
 /dataset-formation
 /dataset-formation-cropped
+/synthetic_dataset
+/dataset
+
 /runs
 
 *.env

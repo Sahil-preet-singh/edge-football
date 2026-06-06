@@ -18,7 +18,7 @@ def mock_formation_erkennung(spieler_daten):
     return "Shotgun"
 
 def spieler_erkennung(frame, model):
-    results = model.track(frame, conf=0.399, persist=True, verbose=False, imgsz=320, device="mps", tracker="bytetrack.yaml")
+    results = model.track(frame, conf=0.479, persist=True, verbose=False, imgsz=320, device="mps", tracker="bytetrack.yaml")
     
     spieler_daten = []
     annotated_frame = frame.copy()
@@ -54,8 +54,8 @@ def main():
     db = DatabasePipeline().start()
 
     base_dir = Path(__file__).resolve().parent
-    video_path = base_dir / "videos" / "wide-clip-135.mp4"
-    model_path = base_dir / "models" / "v2" / "weights" / "best.pt"
+    video_path = base_dir / "videos" / "wide-clip-008.mp4"
+    model_path = base_dir / "models" / "spielererkennung" / "v3" / "weights" / "best.pt"
 
     if not video_path.exists():
         raise FileNotFoundError(f"Video file not found: {video_path}")
