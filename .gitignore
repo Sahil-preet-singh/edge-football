@@ -21,7 +21,10 @@
 *.docx
 *.xlsx
 
-*.pt
+yolo26n.pt
+yolov8n-cls.pt
+yolov8n.pt
+yolo11n.pt
 
 *.db
 *.sqlite
