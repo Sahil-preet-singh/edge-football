@@ -1,11 +1,12 @@
 import cv2
 import time
+import random
 from pathlib import Path
 from ultralytics import YOLO
 from video_pipeline import VideoPipeLine
 from dataBase import DatabasePipeline
+from dataClass import GameData, PlayData, PlayerData, TrackingPoint, RouteData
 
-#BGR Format
 CLASS_COLORS = {
     0: (36, 204, 255),   # 0: Center
     1: (94, 3, 252),     # 1: Defense 
@@ -17,8 +18,29 @@ CLASS_COLORS = {
 def mock_formation_erkennung(spieler_daten):
     return "Shotgun"
 
+def mock_route_erkennung(play_id, spieler_liste):
+    routes=["Fly", "slant","out"]
+    result=[]
+
+    for pid in spieler_liste:
+        result.append(RouteData(
+        play_id=play_id,
+        player_id=pid,
+        route_type= random.choice(routes)
+        ))
+
+
+    return result
+
 def spieler_erkennung(frame, model):
-    results = model.track(frame, conf=0.479, persist=True, verbose=False, imgsz=320, device="mps", tracker="bytetrack.yaml")
+    results = model.track(frame,
+        conf=0.479,
+        persist=True, 
+        verbose=False, 
+        imgsz=320, 
+        device="mps", 
+        tracker="bytetrack.yaml"
+        )
     
     spieler_daten = []
     annotated_frame = frame.copy()
@@ -37,7 +59,10 @@ def spieler_erkennung(frame, model):
             centro_y = (y_min + y_max) / 2
             
             spieler_daten.append({
-                "id": clase_id,
+                "id": track_id,
+                "jersey_number": None,
+                "player_role": "Unknown",
+                "team_side": "Unknown",
                 "track_id": track_id,
                 "x": centro_x,
                 "y": centro_y
@@ -49,6 +74,7 @@ def spieler_erkennung(frame, model):
             cv2.putText(annotated_frame, f"ID: {track_id}", (x_min, y_min - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 3)
             
     return spieler_daten, annotated_frame
+
 
 def main():
     db = DatabasePipeline().start()
@@ -70,9 +96,17 @@ def main():
     pipeline = VideoPipeLine(video_path = str(video_path)).start()
 
     time.sleep(1.0)
+    game = GameData(date=time.strftime("%Y-%m-%d"), video=video_path.name)
+    db.save_game(game)
+    
+    game_id = 1
+    play_id = 1
+
+    seen_players = set()
 
     processed_frames = 0
     initial_time = time.time()
+    last_formation = None
 
     while True:
         if not pipeline.more():
@@ -91,31 +125,68 @@ def main():
         spieler, frame_yolo = spieler_erkennung(frame, model)
         formation = mock_formation_erkennung(spieler)
 
-        current_time = time.strftime("%Y-%m-%d %H:%M:%S")
 
-        db.save_play(
-            formation=formation,
-            route_type="Unknown",
-            timestamp=current_time
-        )
+        if processed_frames == 0 or formation != last_formation:
+            play=PlayData(
+                game_id=game_id,
+                timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
+                formation=formation
+            )
+            db.save_play(play)
+            last_formation= formation
 
-        cv2.putText(frame_yolo, f"Formation: {formation}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 0), 4)
+        tracking_batch = []
+        
+        for s in spieler:
+            if s["id"] not in seen_players:
+                player = PlayerData(
+                    player_id=s["id"],
+                    jersey_number=s["jersey_number"],
+                    player_role=s["player_role"],
+                    team_side=s["team_side"]
+                )
 
-        cv2.imshow("EdgeML American Football - Main Loop", frame_yolo)
 
-        processed_frames += 1
+                db.save_player(player)
+                seen_players.add(s["id"])
 
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            break
+            simulierte_x = s["x"] + (processed_frames * random.uniform(-0.5,1.5))
+            simulierte_y = s["y"] + (processed_frames * random.uniform(-0.5,1.5))
+
+            tracking_batch.append(TrackingPoint(
+                play_id=play_id,
+                player_id=s["id"],
+                frame_id=processed_frames,
+                x_coord=round(simulierte_x, 2),
+                y_coord=round(simulierte_y, 2)
+            ))        
+
+        if tracking_batch:
+            db.save_tracking_batch(tracking_batch)
+
+            cv2.putText(frame_yolo, f"Formation: {formation}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 2)
+            cv2.imshow("EdgeML American Football - Main Loop", frame_yolo)
+
+            processed_frames += 1
+
+            if cv2.waitKey(1) & 0xFF == ord('q'):
+                break
+
+
+    print("analyzing routes run...")
+    end_routes= mock_route_erkennung(play_id,list(seen_players))
+    for r in end_routes:
+        db.save_route(r)
 
     pipeline.stop()
     db.stop()
     cv2.destroyAllWindows()
 
-    end_time = time.time()
-    elapsed_time = end_time - initial_time
 
-    print(f"Framerate: {processed_frames / elapsed_time:.2f} FPS")
+    print("\n--- DONE ---")
+    print("Frames:", processed_frames)
+    print("Players:", len(seen_players))
+    print("FPS:", processed_frames / (time.time() - initial_time))
 
 if __name__ == "__main__":
     main()
