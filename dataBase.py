@@ -98,7 +98,6 @@ class DatabasePipeline:
             try:
                 action, data = self.Q.get(timeout=0.1)
 
-                print("processing action")
 
                 if action == "INSERT_GAME":
                     cursor.execute("""
@@ -136,7 +135,6 @@ class DatabasePipeline:
         conn.close()
 
     def save_game(self, game: GameData):
-        print("saving game")
         if not self.Q.full(): self.Q.put(("INSERT_GAME", game))
     
     def save_play(self, play:PlayData):
