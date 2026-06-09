@@ -1,25 +1,22 @@
-import time
 import random
+import time
 from pathlib import Path
-from ultralytics import YOLO
-from video_pipeline import VideoPipeLine
-from data_class import GameData, PlayData, PlayerData, TrackingPoint, RouteData
 
 import cv2
 import torch
 from ultralytics import YOLO
 
 from data_base import DatabasePipeline
+from data_class import GameData, PlayData, PlayerData, RouteData, TrackingPoint
 from ocr_pipeline import OCRAnalysisPipeline
 from video_pipeline import VideoPipeLine
 
-# BGR Format
 CLASS_COLORS = {
-    0: (36, 204, 255),   # 0: Center
-    1: (94, 3, 252),     # 1: Defense
-    2: (219, 252, 3),    # 2: Ofense
-    3: (255, 179, 0),    # 3: QB
-    4: (46, 164, 255),   # 4: Referee
+    0: (36, 204, 255),
+    1: (94, 3, 252),
+    2: (219, 252, 3),
+    3: (255, 179, 0),
+    4: (46, 164, 255),
 }
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -28,28 +25,34 @@ PLAYER_MODEL_PATH = BASE_DIR / "models" / "spielererkennung" / "v3" / "weights" 
 LEGIBILITY_MODEL_PATH = BASE_DIR / "models" / "lesbarkeit" / "v1" / "weights" / "best.pt"
 POSE_MODEL_PATH = BASE_DIR / "yolo11n-pose.pt"
 
+
 def mock_formation_erkennung(spieler_daten):
     return "Shotgun"
 
+
 def mock_route_erkennung(play_id, spieler_liste):
-    routes=["Fly", "slant","out"]
-    result=[]
+    routes = ["Fly", "slant", "out"]
+    result = []
 
     for pid in spieler_liste:
-        result.append(RouteData(
-        play_id=play_id,
-        player_id=pid,
-        route_type= random.choice(routes)
-        ))
+        result.append(
+            RouteData(
+                play_id=play_id,
+                tracking_id=pid,
+                route_type=random.choice(routes),
+            )
+        )
 
     return result
-    
+
+
 def resolve_inference_device():
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
         return "mps"
     if torch.cuda.is_available():
         return 0
     return "cpu"
+
 
 def spieler_erkennung(frame, model):
     results = model.track(
@@ -82,7 +85,7 @@ def spieler_erkennung(frame, model):
 
         spieler_daten.append(
             {
-                "id": track_id,
+                "tracking_id": track_id,
                 "jersey_number": None,
                 "player_role": "Unknown",
                 "team_side": "Unknown",
@@ -138,14 +141,19 @@ def main():
     pipeline = VideoPipeLine(video_path=str(VIDEO_PATH)).start()
 
     time.sleep(1.0)
-    game = GameData(date=time.strftime("%Y-%m-%d"), video=VIDEO_PATH.name)
-    db.save_game(game)
-    
+
     game_id = 1
-    play_id = 1
+    play_id_counter = 1
+    current_play_id = None
+
+    game = GameData(
+        game_id=game_id,
+        date=time.strftime("%Y-%m-%d"),
+        video=VIDEO_PATH.name,
+    )
+    db.save_game(game)
 
     seen_players = set()
-
     processed_frames = 0
     initial_time = time.time()
     last_formation = None
@@ -156,9 +164,9 @@ def main():
 
             if pipeline.stopped:
                 break
-            else:
-                time.sleep(0.01)
-                continue
+
+            time.sleep(0.01)
+            continue
 
         frame = pipeline.read()
 
@@ -170,29 +178,51 @@ def main():
         spieler, frame_yolo = spieler_erkennung(frame, player_model)
         formation = mock_formation_erkennung(spieler)
 
-        if processed_frames == 0 or formation != last_formation:
-            play=PlayData(
+        if last_formation is None or formation != last_formation:
+            current_play_id = play_id_counter
+            play = PlayData(
+                play_id=current_play_id,
                 game_id=game_id,
                 timestamp=time.strftime("%Y-%m-%d %H:%M:%S"),
-                formation=formation
+                formation=formation,
             )
             db.save_play(play)
-            last_formation= formation
+            last_formation = formation
+            play_id_counter += 1
 
         tracking_batch = []
-        
+
         for s in spieler:
-            if s["id"] not in seen_players:
+            player_id = s["tracking_id"]
+            if player_id is None:
+                continue
+
+            if player_id not in seen_players:
                 player = PlayerData(
-                    player_id=s["id"],
+                    tracking_id=player_id,
                     jersey_number=s["jersey_number"],
                     player_role=s["player_role"],
-                    team_side=s["team_side"]
+                    team_side=s["team_side"],
                 )
+                db.save_player(player)
+                seen_players.add(player_id)
+
+            if current_play_id is not None:
+                tracking_batch.append(
+                    TrackingPoint(
+                        tracking_id=player_id,
+                        play_id=current_play_id,
+                        frame_id=processed_frames,
+                        x_coord=s["x"],
+                        y_coord=s["y"],
+                    )
+                )
+
+        if tracking_batch:
+            db.save_tracking_batch(tracking_batch)
+
         if processed_frames % 10 == 0:
             ocr_pipeline.submit(processed_frames, frame, spieler)
-
-        current_time = time.strftime("%Y-%m-%d %H:%M:%S")
 
         cv2.putText(
             frame_yolo,
@@ -204,23 +234,27 @@ def main():
             4,
         )
 
-    print("analyzing routes run...")
-    end_routes= mock_route_erkennung(play_id,list(seen_players))
-    for r in end_routes:
-        db.save_route(r)
+        cv2.imshow("Football Pipeline", frame_yolo)
+
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
+
+    print("analyzing routes run...")
+
+    end_routes = mock_route_erkennung(current_play_id or 1, list(seen_players))
+    for r in end_routes:
+        db.save_route(r)
 
     pipeline.stop()
     ocr_pipeline.stop()
     db.stop()
     cv2.destroyAllWindows()
 
-
     print("\n--- DONE ---")
     print("Frames:", processed_frames)
     print("Players:", len(seen_players))
     print("FPS:", processed_frames / (time.time() - initial_time))
+    print("Play ID:", current_play_id)
 
 
 if __name__ == "__main__":

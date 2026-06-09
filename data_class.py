@@ -17,7 +17,7 @@ class PlayData :
 
 @dataclass
 class PlayerData:
-    player_id: Optional[int] = None
+    tracking_id: Optional[int] = None
     jersey_number: Optional[int] = None
     player_role: str = ""
     team_side : str = "Offense"
@@ -25,16 +25,16 @@ class PlayerData:
 @dataclass
 class TrackingPoint:
     play_id: int
-    player_id: int
+    tracking_id: int
     frame_id: int
     x_coord: float 
     y_coord: float
 
     def to_tuple(self):
-        return (self.play_id, self.player_id, self.frame_id, self.x_coord, self.y_coord)
+        return (self.play_id, self.tracking_id, self.frame_id, self.x_coord, self.y_coord)
 
 @dataclass
 class RouteData:
     play_id: int
-    player_id: int
+    tracking_id: int
     route_type: str = "Unknown"

@@ -21,7 +21,7 @@ def pick_best_result(results):
 
 def test_ocr():
     reader = easyocr.Reader(["en"], gpu=True)
-    test_dir = Path(__file__).resolve().parent.parent / "datasets" / "dataset-test-ocr"
+    test_dir = Path(__file__).resolve().parent.parent / "datasets" / "test-dataset-ocr"
     image_paths = sorted(test_dir.glob("*.jpg"))
 
     if not image_paths:

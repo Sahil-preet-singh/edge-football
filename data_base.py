@@ -43,7 +43,8 @@ class DatabasePipeline:
 
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS players (
-            player_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tracking_id INTEGER,
             jersey_number INTEGER,
             player_role TEXT,
             team_side TEXT
@@ -52,26 +53,26 @@ class DatabasePipeline:
 
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS player_tracking (
-            tracking_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            player_id INTEGER,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tracking_id INTEGER,
             play_id INTEGER,
             frame_id INTEGER,
             x_coord REAL,
             y_coord REAl,
             FOREIGN KEY(play_id) REFERENCES plays(play_id),
-            FOREIGN KEY(player_id) REFERENCES players(player_id)
+            FOREIGN KEY(tracking_id) REFERENCES players(tracking_id)
         )
         """)
 
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS routes (
             route_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            player_id INTEGER,
+            tracking_id INTEGER,
             play_id INTEGER,
             frame_id INTEGER,
             route_type TEXT,
             FOREIGN KEY(play_id) REFERENCES plays(play_id),
-            FOREIGN KEY(player_id) REFERENCES players(player_id)
+            FOREIGN KEY(tracking_id) REFERENCES players(tracking_id)
         )
         """)
 
@@ -116,14 +117,14 @@ class DatabasePipeline:
 
                 elif action == "INSERT_ROUTE":
                     cursor.execute("""
-                        INSERT INTO routes (play_id, player_id, route_type) VALUES (?,?,?)
-                        """, (data.play_id, data.player_id,data.route_type))
+                        INSERT INTO routes (play_id, tracking_id, route_type) VALUES (?,?,?)
+                        """, (data.play_id, data.tracking_id,data.route_type))
 
                 elif action == "BATCH_TRACKING":
                     tracking_tuples = [pt.to_tuple() for pt in data]
 
                     cursor.executemany("""
-                        INSERT INTO player_tracking (play_id, player_id, frame_id, x_coord, y_coord) VALUES(?,?,?,?,?)
+                        INSERT INTO player_tracking (play_id, tracking_id, frame_id, x_coord, y_coord) VALUES(?,?,?,?,?)
                         """, tracking_tuples)
           
 

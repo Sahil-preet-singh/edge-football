@@ -207,7 +207,7 @@ class OCRAnalysisPipeline:
                     torso_crop,
                     frame_index,
                     detection_index,
-                    player["track_id"],
+                    player["tracking_id"],
                 )
 
                 ocr_result = recognize_number_with_ocr(self.ocr_reader, torso_crop)
