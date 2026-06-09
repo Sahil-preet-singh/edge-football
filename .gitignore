@@ -3,14 +3,13 @@
 /videos
 /videos-ocr
 /data-base
-/dataset-formation
-/dataset-formation-cropped
-/synthetic_dataset
-/dataset
+/datasets
 
 /runs
 
 *.env
+
+.DS_Store
 
 *.csv
 *.mp4
@@ -25,6 +24,8 @@ yolo26n.pt
 yolov8n-cls.pt
 yolov8n.pt
 yolo11n.pt
+yolo11n-pose.pt
+yolo11x-pose.pt
 
 *.db
 *.sqlite

@@ -3,7 +3,7 @@ import random
 import shutil
 
 
-BASE_DIR = Path(__file__).resolve().parent / "dataset-formation"
+BASE_DIR = Path(__file__).resolve().parent.parent / "datasets" / "dataset-formation"
 TRAIN_DIR = BASE_DIR / "train"
 VAL_DIR = BASE_DIR / "val"
 SPLIT_RATIO = 0.2

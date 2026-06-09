@@ -99,8 +99,8 @@ def generate_synthetic_dataset(dataset_dir, detector_path, output_dir):
     print(f"✅ Synthetic Dataset generiert! Total Bilder: {total_bilder}")
 
 if __name__ == "__main__":
-    BASE_DIR = Path(__file__).resolve().parent
-    DATASET_DIR = BASE_DIR / "dataset-formation-cropped" / "train" 
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    DATASET_DIR = BASE_DIR / "datasets" / "dataset-formation-cropped" / "train" 
     DETECTOR_PATH = BASE_DIR / "models" / "spielererkennung" / "weights" / "best.pt" 
-    OUTPUT_DIR = BASE_DIR / "synthetic_dataset" / "train" 
+    OUTPUT_DIR = BASE_DIR / "datasets" / "synthetic_dataset" / "train" 
     generate_synthetic_dataset(DATASET_DIR, DETECTOR_PATH, OUTPUT_DIR)

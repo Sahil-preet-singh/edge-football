@@ -4,7 +4,7 @@ import threading
 import queue
 from typing import List
 
-from dataClass import GameData, PlayData, PlayerData, TrackingPoint, RouteData
+from data_class import GameData, PlayData, PlayerData, TrackingPoint, RouteData
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_DIR = BASE_DIR / "data-base"

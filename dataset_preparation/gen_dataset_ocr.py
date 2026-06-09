@@ -36,11 +36,11 @@ def save_crops(frame, model, output_dir, frame_count, video_name):
                 cv2.imwrite(filepath, crop)
 
 def main():
-    base_dir = Path(__file__).resolve().parent
+    base_dir = Path(__file__).resolve().parent.parent
     video_dir = base_dir / "videos-ocr"
     model_path = base_dir / "models" / "spielererkennung" / "v3" / "weights" / "best.pt"
     
-    output_dir = base_dir / "dataset" / "player_crops"
+    output_dir = base_dir / "datasets" / "dataset" / "player_crops_v2"
     os.makedirs(output_dir, exist_ok=True)
 
     if not video_dir.exists():

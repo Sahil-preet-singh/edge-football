@@ -3,8 +3,8 @@ import re
 import shutil
 import pandas as pd
 
-BASE_DIR = Path(__file__).resolve().parent
-DATASET_DIR = BASE_DIR / "dataset-formation"
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATASET_DIR = BASE_DIR / "datasets" / "dataset-formation"
 TRAIN_DIR = DATASET_DIR / "train"
 
 IMAGE_NAME_RE = re.compile(r"^Wide - Clip (\d+)(?:_presnap)?\.(png|jpe?g)$", re.IGNORECASE)

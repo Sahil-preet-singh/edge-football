@@ -1,11 +1,13 @@
 from ultralytics import YOLO
 import cv2
+from pathlib import Path
 
 # 1. Cargar el modelo YOLO (la versión 'nano' es la más ligera, ideal para el Jetson luego)
-model = YOLO('yolo26n.pt') 
+base_dir = Path(__file__).resolve().parent.parent
+model = YOLO(str(base_dir / "yolo26n.pt")) 
 
 # 2. Apuntar al video que ya tienes
-video_path = "videos/wide-clip-008.mp4"
+video_path = str(base_dir / "videos" / "wide-clip-008.mp4")
 cap = cv2.VideoCapture(video_path)
 
 while cap.isOpened():

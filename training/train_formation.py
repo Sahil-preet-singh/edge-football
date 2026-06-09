@@ -2,7 +2,7 @@ from ultralytics import YOLO
 from pathlib import Path
 
 def main():
-    dataset_path = Path(__file__).resolve().parent / "dataset-formation-cropped"
+    dataset_path = Path(__file__).resolve().parent.parent / "datasets" / "dataset-formation-cropped"
 
     if not dataset_path.exists():
         raise FileNotFoundError(f"Dataset directory not found: {dataset_path}")

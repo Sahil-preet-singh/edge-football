@@ -33,7 +33,7 @@ def train_formation_modell(csv_pfad, modell_output_pfad):
     print(f"Modell gespeichert in: {modell_output_pfad}")
 
 if __name__ == "__main__":
-    BASE_DIR = Path(__file__).resolve().parent
+    BASE_DIR = Path(__file__).resolve().parent.parent
     CSV_FILE = BASE_DIR / "dataset_formationen.csv"
     OUTPUT_MODEL = BASE_DIR / "models" / "formationerkennung" / "weights" / "tactics_brain.joblib"
     

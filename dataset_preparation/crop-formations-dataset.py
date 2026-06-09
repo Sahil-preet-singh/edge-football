@@ -3,8 +3,9 @@ import cv2
 from pathlib import Path
 
 def main():
-    basis_verzeichnis = Path("/Users/juanfelenis/Documents/Proyectos/info_projekt/gruppe1/dataset-formation")
-    ziel_verzeichnis = Path("/Users/juanfelenis/Documents/Proyectos/info_projekt/gruppe1/dataset-formation-cropped")
+    base_dir = Path(__file__).resolve().parent.parent
+    basis_verzeichnis = base_dir / "datasets" / "dataset-formation"
+    ziel_verzeichnis = base_dir / "datasets" / "dataset-formation-cropped"
     
     gueltige_klassen = ['ACE', 'CANNON', 'DEUCE', 'LEFT', 'RIGHT', 'TREY', 'TRIPS']
     ordner_struktur = ['train', 'val']

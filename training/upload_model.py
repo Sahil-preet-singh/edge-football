@@ -11,5 +11,6 @@ project = rf.workspace("juans-workspace-saevn").project("edgeml-meets-american-f
 version = project.version(11)
 
 print("Uploading model to Roboflow...")
-version.deploy(model_type="yolov11", model_path="models/spielererkennung/v3")
+base_dir = os.path.dirname(os.path.dirname(__file__))
+version.deploy(model_type="yolov11", model_path=os.path.join(base_dir, "models", "spielererkennung", "v3"))
 print("Model uploaded successfully!")

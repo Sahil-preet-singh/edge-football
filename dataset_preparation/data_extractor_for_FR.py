@@ -108,8 +108,8 @@ def create_formation_dataset(dataset_dir, model_path, output_csv):
     print(f"Dataset V2 exportiert! Total rows: {len(df)}")
 
 if __name__ == "__main__":
-    BASE_DIR = Path(__file__).resolve().parent
-    DATASET_DIR = BASE_DIR / "dataset-formation-cropped" / "train"
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    DATASET_DIR = BASE_DIR / "datasets" / "dataset-formation-cropped" / "train"
     MODEL_PATH = BASE_DIR / "models" / "spielererkennung" / "v2" / "weights" / "best.pt"
     OUTPUT_FILE = BASE_DIR / "dataset_formationen.csv"
 

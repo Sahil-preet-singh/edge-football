@@ -1,5 +1,13 @@
 # gruppe1
 
+## Project Layout
+
+- `app/`: runnable entrypoints.
+- `core/`: shared runtime modules.
+- `dataset_prep/`: dataset preparation and conversion scripts.
+- `training/`: model training and upload scripts.
+- `tools/`: manual utilities and test scripts.
+
 
 
 ## Getting started

@@ -1,19 +1,32 @@
-import cv2
 import time
 import random
 from pathlib import Path
 from ultralytics import YOLO
 from video_pipeline import VideoPipeLine
-from dataBase import DatabasePipeline
-from dataClass import GameData, PlayData, PlayerData, TrackingPoint, RouteData
+from data_class import GameData, PlayData, PlayerData, TrackingPoint, RouteData
 
+import cv2
+import torch
+from ultralytics import YOLO
+
+from data_base import DatabasePipeline
+from ocr_pipeline import OCRAnalysisPipeline
+from video_pipeline import VideoPipeLine
+
+# BGR Format
 CLASS_COLORS = {
     0: (36, 204, 255),   # 0: Center
-    1: (94, 3, 252),     # 1: Defense 
-    2: (219, 252, 3),    # 2: Ofense 
-    3: (255, 179, 0),    # 3: QB  
-    4: (46, 164, 255)    # 4: Referee
+    1: (94, 3, 252),     # 1: Defense
+    2: (219, 252, 3),    # 2: Ofense
+    3: (255, 179, 0),    # 3: QB
+    4: (46, 164, 255),   # 4: Referee
 }
+
+BASE_DIR = Path(__file__).resolve().parent
+VIDEO_PATH = BASE_DIR / "videos" / "wide-clip-008.mp4"
+PLAYER_MODEL_PATH = BASE_DIR / "models" / "spielererkennung" / "v3" / "weights" / "best.pt"
+LEGIBILITY_MODEL_PATH = BASE_DIR / "models" / "lesbarkeit" / "v1" / "weights" / "best.pt"
+POSE_MODEL_PATH = BASE_DIR / "yolo11n-pose.pt"
 
 def mock_formation_erkennung(spieler_daten):
     return "Shotgun"
@@ -29,74 +42,103 @@ def mock_route_erkennung(play_id, spieler_liste):
         route_type= random.choice(routes)
         ))
 
-
     return result
+    
+def resolve_inference_device():
+    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        return "mps"
+    if torch.cuda.is_available():
+        return 0
+    return "cpu"
 
 def spieler_erkennung(frame, model):
-    results = model.track(frame,
+    results = model.track(
+        frame,
         conf=0.479,
-        persist=True, 
-        verbose=False, 
-        imgsz=320, 
-        device="mps", 
-        tracker="bytetrack.yaml"
-        )
-    
+        persist=True,
+        verbose=False,
+        imgsz=320,
+        device=resolve_inference_device(),
+        tracker="bytetrack.yaml",
+    )
+
     spieler_daten = []
     annotated_frame = frame.copy()
-    
-    if results[0].boxes.id is not None:
-        boxes = results[0].boxes.xyxy.cpu().numpy()
-        clss = results[0].boxes.cls.cpu().numpy()
-        track_ids = results[0].boxes.id.cpu().numpy()
 
-        for box, cls, track_id in zip(boxes, clss, track_ids):
-            clase_id = int(cls)
-            track_id = int(track_id)
-            x_min, y_min, x_max, y_max = map(int, box)
-            
-            centro_x = (x_min + x_max) / 2
-            centro_y = (y_min + y_max) / 2
-            
-            spieler_daten.append({
+    if not results or results[0].boxes is None or len(results[0].boxes) == 0:
+        return spieler_daten, annotated_frame
+
+    boxes = results[0].boxes.xyxy.cpu().numpy()
+    clss = results[0].boxes.cls.cpu().numpy() if results[0].boxes.cls is not None else [0] * len(boxes)
+    track_ids = results[0].boxes.id.cpu().numpy() if results[0].boxes.id is not None else [None] * len(boxes)
+
+    for index, (box, cls, track_id) in enumerate(zip(boxes, clss, track_ids)):
+        class_id = int(cls)
+        track_id = int(track_id) if track_id is not None else None
+        x_min, y_min, x_max, y_max = map(int, box)
+
+        center_x = (x_min + x_max) / 2
+        center_y = (y_min + y_max) / 2
+
+        spieler_daten.append(
+            {
                 "id": track_id,
                 "jersey_number": None,
                 "player_role": "Unknown",
                 "team_side": "Unknown",
-                "track_id": track_id,
-                "x": centro_x,
-                "y": centro_y
-            })
-            
-            color = CLASS_COLORS.get(clase_id, (0, 255, 255))
-            
-            cv2.rectangle(annotated_frame, (x_min, y_min), (x_max, y_max), color, 3)
-            cv2.putText(annotated_frame, f"ID: {track_id}", (x_min, y_min - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 3)
-            
+                "index": index,
+                "box": (x_min, y_min, x_max, y_max),
+                "x": center_x,
+                "y": center_y,
+            }
+        )
+
+        color = CLASS_COLORS.get(class_id, (0, 255, 255))
+        label = f"ID: {track_id}" if track_id is not None else f"Det: {index}"
+
+        cv2.rectangle(annotated_frame, (x_min, y_min), (x_max, y_max), color, 3)
+        cv2.putText(
+            annotated_frame,
+            label,
+            (x_min, y_min - 10),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            color,
+            3,
+        )
+
     return spieler_daten, annotated_frame
 
 
 def main():
     db = DatabasePipeline().start()
 
-    base_dir = Path(__file__).resolve().parent
-    video_path = base_dir / "videos" / "wide-clip-008.mp4"
-    model_path = base_dir / "models" / "spielererkennung" / "v3" / "weights" / "best.pt"
+    if not VIDEO_PATH.exists():
+        raise FileNotFoundError(f"Video file not found: {VIDEO_PATH}")
 
-    if not video_path.exists():
-        raise FileNotFoundError(f"Video file not found: {video_path}")
-        
-    if not model_path.exists():
-        raise FileNotFoundError(f"Model file not found: {model_path}")
+    if not PLAYER_MODEL_PATH.exists():
+        raise FileNotFoundError(f"Model file not found: {PLAYER_MODEL_PATH}")
 
-    model = YOLO(str(model_path))
+    if not LEGIBILITY_MODEL_PATH.exists():
+        raise FileNotFoundError(f"Legibility model file not found: {LEGIBILITY_MODEL_PATH}")
+
+    if not POSE_MODEL_PATH.exists():
+        raise FileNotFoundError(f"Pose model file not found: {POSE_MODEL_PATH}")
+
+    player_model = YOLO(str(PLAYER_MODEL_PATH))
+
+    ocr_pipeline = OCRAnalysisPipeline(
+        base_dir=BASE_DIR,
+        legibility_model_path=LEGIBILITY_MODEL_PATH,
+        pose_model_path=POSE_MODEL_PATH,
+    ).start()
 
     print("Starting video pipeline...")
 
-    pipeline = VideoPipeLine(video_path = str(video_path)).start()
+    pipeline = VideoPipeLine(video_path=str(VIDEO_PATH)).start()
 
     time.sleep(1.0)
-    game = GameData(date=time.strftime("%Y-%m-%d"), video=video_path.name)
+    game = GameData(date=time.strftime("%Y-%m-%d"), video=VIDEO_PATH.name)
     db.save_game(game)
     
     game_id = 1
@@ -111,7 +153,7 @@ def main():
     while True:
         if not pipeline.more():
             time.sleep(0.01)
-            
+
             if pipeline.stopped:
                 break
             else:
@@ -119,12 +161,14 @@ def main():
                 continue
 
         frame = pipeline.read()
-        
-        if frame is None: break
 
-        spieler, frame_yolo = spieler_erkennung(frame, model)
+        if frame is None:
+            break
+
+        processed_frames += 1
+
+        spieler, frame_yolo = spieler_erkennung(frame, player_model)
         formation = mock_formation_erkennung(spieler)
-
 
         if processed_frames == 0 or formation != last_formation:
             play=PlayData(
@@ -145,40 +189,30 @@ def main():
                     player_role=s["player_role"],
                     team_side=s["team_side"]
                 )
+        if processed_frames % 10 == 0:
+            ocr_pipeline.submit(processed_frames, frame, spieler)
 
+        current_time = time.strftime("%Y-%m-%d %H:%M:%S")
 
-                db.save_player(player)
-                seen_players.add(s["id"])
-
-            simulierte_x = s["x"] + (processed_frames * random.uniform(-0.5,1.5))
-            simulierte_y = s["y"] + (processed_frames * random.uniform(-0.5,1.5))
-
-            tracking_batch.append(TrackingPoint(
-                play_id=play_id,
-                player_id=s["id"],
-                frame_id=processed_frames,
-                x_coord=round(simulierte_x, 2),
-                y_coord=round(simulierte_y, 2)
-            ))        
-
-        if tracking_batch:
-            db.save_tracking_batch(tracking_batch)
-
-            cv2.putText(frame_yolo, f"Formation: {formation}", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 0), 2)
-            cv2.imshow("EdgeML American Football - Main Loop", frame_yolo)
-
-            processed_frames += 1
-
-            if cv2.waitKey(1) & 0xFF == ord('q'):
-                break
-
+        cv2.putText(
+            frame_yolo,
+            f"Formation: {formation}",
+            (20, 40),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1.5,
+            (0, 255, 0),
+            4,
+        )
 
     print("analyzing routes run...")
     end_routes= mock_route_erkennung(play_id,list(seen_players))
     for r in end_routes:
         db.save_route(r)
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
 
     pipeline.stop()
+    ocr_pipeline.stop()
     db.stop()
     cv2.destroyAllWindows()
 
@@ -187,6 +221,7 @@ def main():
     print("Frames:", processed_frames)
     print("Players:", len(seen_players))
     print("FPS:", processed_frames / (time.time() - initial_time))
+
 
 if __name__ == "__main__":
     main()

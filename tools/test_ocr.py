@@ -21,13 +21,13 @@ def pick_best_result(results):
 
 def test_ocr():
     reader = easyocr.Reader(["en"], gpu=True)
-    test_dir = Path("dataset-test-ocr")
+    test_dir = Path(__file__).resolve().parent.parent / "datasets" / "dataset-test-ocr"
     image_paths = sorted(test_dir.glob("*.jpg"))
 
     if not image_paths:
         console.print(
             Panel(
-                "No JPG images were found in [bold]dataset-test-ocr[/bold].",
+                f"No JPG images were found in [bold]{test_dir.name}[/bold].",
                 title="OCR Run",
                 style="yellow",
             )
