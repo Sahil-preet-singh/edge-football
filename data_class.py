@@ -20,7 +20,7 @@ class PlayerData:
     tracking_id: Optional[int] = None
     jersey_number: Optional[int] = None
     player_role: str = ""
-    team_side : str = "Offense"
+    team_side : str = ""
 
 @dataclass
 class TrackingPoint:

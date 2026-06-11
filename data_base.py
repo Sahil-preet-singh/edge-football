@@ -10,7 +10,6 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE_DIR = BASE_DIR / "data-base"
 DATABASE_NAME = DATABASE_DIR / "football_analysis.db"
 
-
 class DatabasePipeline:
     def __init__(self, max_queue_size=128):
         self.stopped = False
@@ -112,8 +111,8 @@ class DatabasePipeline:
 
                 elif action == "INSERT_PLAYER":
                     cursor.execute("""
-                        INSERT INTO players (jersey_number, player_role, team_side) VALUES (?,?,?)
-                        """, (data.jersey_number, data.player_role,data.team_side))
+                        INSERT INTO players (tracking_id, jersey_number, player_role, team_side) VALUES (?,?,?,?)
+                        """, (data.tracking_id, data.jersey_number, data.player_role, data.team_side))
 
                 elif action == "INSERT_ROUTE":
                     cursor.execute("""

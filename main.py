@@ -11,17 +11,18 @@ from data_class import GameData, PlayData, PlayerData, RouteData, TrackingPoint
 from ocr_pipeline import OCRAnalysisPipeline
 from video_pipeline import VideoPipeLine
 
+# BGR
 CLASS_COLORS = {
-    0: (36, 204, 255),
-    1: (94, 3, 252),
-    2: (219, 252, 3),
-    3: (255, 179, 0),
-    4: (46, 164, 255),
+    0: (36, 204, 255), # Center
+    1: (94, 3, 252),   # Defense
+    2: (219, 252, 3),  # Offense
+    3: (255, 179, 0),  # Quarterback
+    4: (46, 164, 255), # Referee
 }
 
 BASE_DIR = Path(__file__).resolve().parent
 VIDEO_PATH = BASE_DIR / "videos" / "wide-clip-002.mp4"
-PLAYER_MODEL_PATH = BASE_DIR / "models" / "spielererkennung" / "v3" / "weights" / "best.pt"
+PLAYER_MODEL_PATH = BASE_DIR / "models" / "spielererkennung" / "v4" / "weights" / "best.pt"
 LEGIBILITY_MODEL_PATH = BASE_DIR / "models" / "lesbarkeit" / "v1" / "weights" / "best.pt"
 POSE_MODEL_PATH = BASE_DIR / "yolo11n-pose.pt"
 
@@ -77,11 +78,33 @@ def spieler_erkennung(frame, model, shared_cache):
             if shared_cache[track_id]["confidence"] >= 0.50:
                 jersey = shared_cache[track_id]["jersey"]
 
+        player_role, team_side = "Unknown", "Unknown"
+
+        match class_id:
+            case 0:
+                player_role = "Center"
+                team_side = "Offense"
+            case 1:
+                player_role = "Defenser"
+                team_side = "Defense"
+            case 2:
+                player_role = "Attacker"
+                team_side = "Offense"
+            case 3:
+                player_role = "Quarterback"
+                team_side = "Offense"
+            case 4:
+                player_role = "Referee"
+                team_side = "Referee"
+            case _:
+                player_role = "Unknown"
+                team_side = "Unknown"
+
         spieler_daten.append({
             "tracking_id": track_id,
             "jersey_number": jersey,
-            "player_role": "Unknown",
-            "team_side": "Unknown",
+            "player_role": player_role,
+            "team_side": team_side,
             "index": index,
             "box": (x_min, y_min, x_max, y_max),
             "x": center_x,
@@ -129,7 +152,7 @@ def main():
         )
     )
 
-    seen_players = set()
+    tracked_players_cache = {}
     processed_frames = 0
     initial_time = time.time()
     last_formation = None
@@ -153,16 +176,16 @@ def main():
         if last_formation is None or formation != last_formation:
             current_play_id = play_id_counter
 
-            db.save_play(PlayData(
-                    play_id = current_play_id, 
-                    game_id = game_id,
-                    timestamp = time.strftime("%Y-%m-%d %H:%M:%S"),
-                    formation = formation
-                )
-            )
+            # db.save_play(PlayData(
+            #         play_id = current_play_id, 
+            #         game_id = game_id,
+            #         timestamp = time.strftime("%Y-%m-%d %H:%M:%S"),
+            #         formation = formation
+            #     )
+            # )
             
             last_formation = formation
-            play_id_counter += 1
+            # play_id_counter += 1
 
         tracking_batch = []
         players_needing_ocr = []
@@ -175,16 +198,25 @@ def main():
             if not cache_entry or cache_entry["confidence"] < 0.50:
                 players_needing_ocr.append(s)
 
-            if player_id not in seen_players:
-                db.save_player(PlayerData(
-                        tracking_id = player_id,
-                        jersey_number = s["jersey_number"], 
-                        player_role = s["player_role"], 
-                        team_side = s["team_side"]
-                    )
-                )
-
-                seen_players.add(player_id)
+            if player_id not in tracked_players_cache:
+                tracked_players_cache[player_id] = {
+                    "jersey_number": s["jersey_number"],
+                    "player_role": s["player_role"],
+                    "team_side": s["team_side"]
+                }
+            else:
+                if s["jersey_number"] is not None:
+                    tracked_players_cache[player_id]["jersey_number"] = s["jersey_number"]
+                
+                current_role = tracked_players_cache[player_id]["player_role"]
+                new_role = s["player_role"]
+                
+                if new_role in ["Center", "Quarterback"]:
+                    tracked_players_cache[player_id]["player_role"] = new_role
+                    tracked_players_cache[player_id]["team_side"] = s["team_side"]
+                elif current_role == "Unknown" and new_role != "Unknown":
+                    tracked_players_cache[player_id]["player_role"] = new_role
+                    tracked_players_cache[player_id]["team_side"] = s["team_side"]
 
             if current_play_id is not None:
                 tracking_batch.append(TrackingPoint(
@@ -208,8 +240,17 @@ def main():
         if cv2.waitKey(1) & 0xFF == ord("q"): break
 
     print("analyzing routes run...")
-    end_routes = mock_route_erkennung(current_play_id or 1, list(seen_players))
+    end_routes = mock_route_erkennung(current_play_id or 1, list(tracked_players_cache.keys()))
     for r in end_routes: db.save_route(r)
+
+    print("Saving final player profiles to Database...")
+    for track_id, data in tracked_players_cache.items():
+        db.save_player(PlayerData(
+            tracking_id = track_id,
+            jersey_number = data["jersey_number"],
+            player_role = data["player_role"],
+            team_side = data["team_side"]
+        ))
 
     pipeline.stop()
     ocr_pipeline.stop()
@@ -218,7 +259,7 @@ def main():
 
     print("\n--- DONE ---")
     print("Frames:", processed_frames)
-    print("Players:", len(seen_players))
+    print("Players:", len(tracked_players_cache))
     print("FPS:", processed_frames / (time.time() - initial_time))
     print("Play ID:", current_play_id)
 
