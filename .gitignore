@@ -1,39 +1,18 @@
-/__pycache__
-/env
-/videos
-/videos-ocr
-/data-base
-/datasets
+__pycache__/
+*.pyc
+.env
+venv/
 
-/runs
+# Model weights / engines
+*.pt
+*.onnx
+*.engine
+models/
 
-/ocr_real_runs
-
-*.env
-
+# Data & media (zu groß für Git)
+videos/
+data-base/
+training/
+ocr_real_runs/
+dataset_preparation/
 .DS_Store
-
-*.csv
-*.mp4
-*.jpg
-*.jpeg
-*.png
-*.pdf
-*.docx
-*.xlsx
-
-yolo26n.pt
-yolov8n-cls.pt
-yolov8n.pt
-yolo11n.pt
-yolo11n-pose.pt
-yolo11x-pose.pt
-
-*.db
-*.sqlite
-*.sqlite3
-
-*:Zone.Identifier
-*:Zone.Identifier:$DATA
-*:[Zz]one.Identifier
-*:[Zz]one.Identifier:$DATA
